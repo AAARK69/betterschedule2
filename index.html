@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Routine & Streak Keeper</title>
+    <style>
+        :root {
+            --navy-base: #001f3f;
+            --glass-bg: rgba(255, 255, 255, 0.15);
+            --glass-border: rgba(255, 255, 255, 0.3);
+            --glossy-highlight: linear-gradient(180deg, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0) 100%);
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+            100% { transform: translateY(0px); }
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, var(--navy-base), #00509e, var(--navy-base));
+            background-attachment: fixed;
+            color: white;
+            min-height: 100vh;
+        }
+
+        /* Frutiger Aero Glassmorphism */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255,255,255,0.4);
+            padding: 20px;
+            margin-bottom: 20px;
+            animation: float 6s ease-in-out infinite;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            animation: none;
+        }
+
+        button {
+            background: rgba(0, 116, 217, 0.6);
+            border: 1px solid var(--glass-border);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: inset 0 2px 5px rgba(255,255,255,0.3), 0 4px 10px rgba(0,0,0,0.2);
+            transition: all 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        button::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; height: 50%;
+            background: var(--glossy-highlight);
+        }
+
+        button:hover {
+            background: rgba(0, 116, 217, 0.8);
+            transform: scale(1.05);
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .tab-btn.active {
+            background: rgba(255, 255, 255, 0.3);
+            box-shadow: inset 0 2px 5px rgba(255,255,255,0.5);
+        }
+
+        /* Calendar Grid System */
+        .year-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .month-container {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .month-title {
+            text-align: center;
+            margin-top: 0;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .days-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+        }
+
+        .day-cell {
+            aspect-ratio: 1;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8em;
+            cursor: pointer;
+            background: rgba(255,255,255,0.1);
+            color: #ddd;
+            transition: transform 0.1s;
+            position: relative;
+        }
+
+        .day-cell:hover {
+            transform: scale(1.1);
+            z-index: 10;
+        }
+
+        /* Routine Styling */
+        .day-workout {
+            background-color: white !important;
+            border: 2px solid black;
+            color: black;
+            box-sizing: border-box;
+        }
+
+        .day-rest {
+            background-color: white !important;
+            border: 1px solid #ccc;
+            color: black;
+        }
+
+        .day-vacation {
+            background-color: #87CEEB !important;
+            border: none;
+            color: transparent;
+        }
+        .day-vacation::after {
+            content: '🏝️';
+            position: absolute;
+            font-size: 1.2em;
+        }
+
+        /* Streak Styling */
+        .streak-good { background-color: #0074D9 !important; color: white; border: 1px solid #fff; box-shadow: 0 0 8px #0074D9; }
+        .streak-bad { background-color: #FF4136 !important; color: white; border: 1px solid #fff; box-shadow: 0 0 8px #FF4136; }
+
+        /* Modals */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(5px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: linear-gradient(135deg, rgba(0,31,63,0.95), rgba(0,80,158,0.95));
+            padding: 30px;
+            border-radius: 16px;
+            border: 1px solid var(--glass-border);
+            text-align: center;
+            width: 90%;
+            max-width: 400px;
+        }
+
+        .modal-content button {
+            display: block;
+            width: 100%;
+            margin: 10px 0;
+        }
+
+        .hidden { display: none; }
+        
+        /* Utility */
+        #fileInput { display: none; }
+        .controls { display: flex; gap: 10px; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+
+    <header class="glass-panel" style="animation: none;">
+        <h2>Routine & Streaks</h2>
+        <div>
+            <button onclick="exportData()">Export Data</button>
+            <button onclick="document.getElementById('fileInput').click()">Import Data</button>
+            <input type="file" id="fileInput" accept=".json" onchange="importData(event)">
+        </div>
+    </header>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('routine')">Routine Maker</button>
+        <button class="tab-btn" onclick="switchTab('streaks')">Streak Keeper</button>
+    </div>
+
+    <!-- Routine Section -->
+    <div id="routine-section" class="glass-panel">
+        <div class="controls">
+            <button onclick="generateRepeatingPlan()">Set 6-Day Repeating Plan</button>
+            <small style="align-self: center;">(Starts from Jan 1. Overwrites current year routine)</small>
+        </div>
+        <div id="routine-calendar" class="year-grid"></div>
+    </div>
+
+    <!-- Streak Section -->
+    <div id="streaks-section" class="glass-panel hidden">
+        <div id="password-screen">
+            <h3>Password Required</h3>
+            <input type="password" id="password-input" placeholder="Enter password..." style="padding:10px; border-radius:8px; border:none;">
+            <button onclick="checkPassword()">Unlock</button>
+            <p id="pass-msg" style="font-size:0.8em;"></p>
+        </div>
+        <div id="streak-content" class="hidden">
+            <p>Click days to toggle: <span style="color:#0074D9">Blue (Good)</span> / <span style="color:#FF4136">Red (Bad)</span> / None</p>
+            <div id="streak-calendar" class="year-grid"></div>
+        </div>
+    </div>
+
+    <!-- Action Modal for Routine -->
+    <div id="action-modal" class="modal">
+        <div class="modal-content">
+            <h3 id="modal-date-title">Date</h3>
+            <button onclick="updateRoutine('workout')">Mark as Workout ⬜</button>
+            <button onclick="updateRoutine('rest')">Mark as Rest (White)</button>
+            <button onclick="updateRoutine('vacation')">Mark as Vacation 🏝️</button>
+            <hr style="border-color: rgba(255,255,255,0.2);">
+            <button onclick="shiftForward()">Push Everything Forward 1 Day (Insert Rest)</button>
+            <button onclick="skipDay()">Skip Day (Pull Everything Back 1 Day)</button>
+            <button onclick="closeModal()" style="background: rgba(255,0,0,0.5);">Cancel</button>
+        </div>
+    </div>
+
+<script>
+    const currentYear = 2026;
+    let selectedDate = null;
+    let activeTab = 'routine';
+
+    // Data Structure
+    let appData = {
+        routine: {},
+        streaks: {},
+        password: null // Stored plain for simplicity in local UI, but gates access.
+    };
+
+    // Initialization
+    function init() {
+        const saved = localStorage.getItem('routineAppData');
+        if (saved) {
+            try { appData = JSON.parse(saved); } catch(e) { console.error("Corrupt save data"); }
+        }
+        renderCalendar('routine-calendar', 'routine');
+        renderCalendar('streak-calendar', 'streak');
+    }
+
+    function saveData() {
+        localStorage.setItem('routineAppData', JSON.stringify(appData));
+    }
+
+    // Tab Switching
+    function switchTab(tab) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        event.target.classList.add('active');
+        activeTab = tab;
+
+        if (tab === 'routine') {
+            document.getElementById('routine-section').classList.remove('hidden');
+            document.getElementById('streaks-section').classList.add('hidden');
+        } else {
+            document.getElementById('routine-section').classList.add('hidden');
+            document.getElementById('streaks-section').classList.remove('hidden');
+            
+            if (appData.password === null) {
+                document.getElementById('pass-msg').innerText = "No password set. Enter a new password to lock this section.";
+            } else {
+                document.getElementById('pass-msg').innerText = "";
+            }
+        }
+    }
+
+    // Password Logic
+    function checkPassword() {
+        const input = document.getElementById('password-input').value;
+        if (appData.password === null && input.trim() !== '') {
+            appData.password = input;
+            saveData();
+            unlockStreaks();
+        } else if (input === appData.password) {
+            unlockStreaks();
+        } else {
+            alert("Incorrect Password.");
+        }
+    }
+
+    function unlockStreaks() {
+        document.getElementById('password-screen').classList.add('hidden');
+        document.getElementById('streak-content').classList.remove('hidden');
+    }
+
+    // Calendar Generation
+    function getDaysInYear(year) {
+        let date = new Date(year, 0, 1);
+        let days = [];
+        while (date.getFullYear() === year) {
+            days.push(new Date(date).toISOString().split('T')[0]);
+            date.setDate(date.getDate() + 1);
+        }
+        return days;
+    }
+
+    function renderCalendar(containerId, type) {
+        const container = document.getElementById(containerId);
+        container.innerHTML = '';
+        
+        const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        
+        for (let month = 0; month < 12; month++) {
+            const monthDiv = document.createElement('div');
+            monthDiv.className = 'month-container';
+            monthDiv.innerHTML = `<h4 class="month-title">${monthNames[month]}</h4>`;
+            
+            const daysGrid = document.createElement('div');
+            daysGrid.className = 'days-grid';
+
+            let d = new Date(currentYear, month, 1);
+            // Padding for first day of month
+            for (let i = 0; i < d.getDay(); i++) {
+                daysGrid.appendChild(document.createElement('div'));
+            }
+
+            while (d.getMonth() === month) {
+                const dateStr = d.toISOString().split('T')[0];
+                const dayNum = d.getDate();
+                
+                const cell = document.createElement('div');
+                cell.className = 'day-cell';
+                cell.innerText = dayNum;
+                
+                // Apply Styles
+                if (type === 'routine') {
+                    const status = appData.routine[dateStr];
+                    if (status) cell.classList.add(`day-${status}`);
+                    cell.onclick = () => openActionModal(dateStr);
+                } else if (type === 'streak') {
+                    const status = appData.streaks[dateStr];
+                    if (status) cell.classList.add(`streak-${status}`);
+                    cell.onclick = () => toggleStreak(dateStr);
+                }
+
+                daysGrid.appendChild(cell);
+                d.setDate(d.getDate() + 1);
+            }
+            monthDiv.appendChild(daysGrid);
+            container.appendChild(monthDiv);
+        }
+    }
+
+    // Routine Actions
+    function openActionModal(date) {
+        selectedDate = date;
+        document.getElementById('modal-date-title').innerText = date;
+        document.getElementById('action-modal').style.display = 'flex';
+    }
+
+    function closeModal() {
+        document.getElementById('action-modal').style.display = 'none';
+        selectedDate = null;
+    }
+
+    function updateRoutine(status) {
+        appData.routine[selectedDate] = status;
+        saveData();
+        renderCalendar('routine-calendar', 'routine');
+        closeModal();
+    }
+
+    // Shifting Logic
+    function shiftForward() {
+        const allDays = getDaysInYear(currentYear);
+        const startIndex = allDays.indexOf(selectedDate);
+        
+        for (let i = allDays.length - 1; i > startIndex; i--) {
+            appData.routine[allDays[i]] = appData.routine[allDays[i-1]] || 'rest';
+        }
+        appData.routine[selectedDate] = 'rest';
+        
+        saveData();
+        renderCalendar('routine-calendar', 'routine');
+        closeModal();
+    }
+
+    function skipDay() {
+        const allDays = getDaysInYear(currentYear);
+        const startIndex = allDays.indexOf(selectedDate);
+        
+        for (let i = startIndex; i < allDays.length - 1; i++) {
+            appData.routine[allDays[i]] = appData.routine[allDays[i+1]] || 'rest';
+        }
+        appData.routine[allDays[allDays.length - 1]] = 'rest';
+        
+        saveData();
+        renderCalendar('routine-calendar', 'routine');
+        closeModal();
+    }
+
+    function generateRepeatingPlan() {
+        const allDays = getDaysInYear(currentYear);
+        let count = 0;
+        allDays.forEach(date => {
+            if (count < 6) {
+                appData.routine[date] = 'workout';
+            } else {
+                appData.routine[date] = 'rest';
+            }
+            count = (count + 1) % 7;
+        });
+        saveData();
+        renderCalendar('routine-calendar', 'routine');
+    }
+
+    // Streak Actions
+    function toggleStreak(date) {
+        const current = appData.streaks[date];
+        if (!current) appData.streaks[date] = 'good';
+        else if (current === 'good') appData.streaks[date] = 'bad';
+        else delete appData.streaks[date];
+        
+        saveData();
+        renderCalendar('streak-calendar', 'streak');
+    }
+
+    // Import / Export
+    function exportData() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appData));
+        const anchor = document.createElement('a');
+        anchor.setAttribute("href", dataStr);
+        anchor.setAttribute("download", `routine_streak_backup_${currentYear}.json`);
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+    }
+
+    function importData(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const imported = JSON.parse(e.target.result);
+                if (imported.routine && imported.streaks) {
+                    appData = imported;
+                    saveData();
+                    renderCalendar('routine-calendar', 'routine');
+                    renderCalendar('streak-calendar', 'streak');
+                    // Reset lock screen if tab is active
+                    if (activeTab === 'streaks') {
+                        document.getElementById('password-screen').classList.remove('hidden');
+                        document.getElementById('streak-content').classList.add('hidden');
+                        document.getElementById('password-input').value = '';
+                    }
+                } else {
+                    alert("Invalid backup file format.");
+                }
+            } catch(err) {
+                alert("Failed to parse JSON file.");
+            }
+        };
+        reader.readAsText(file);
+    }
+
+    // Boot
+    init();
+</script>
+</body>
+</html>
